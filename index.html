@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuickDraft</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <header id="project-header">
+        <h1 id="project-name" title="Click to rename">QuickDraft</h1>
+        <span id="book-words" class="muted"></span>
+      </header>
+      <section class="side-section">
+        <div class="side-title">
+          <span>Manuscript</span>
+          <button id="add-chapter" class="ghost" title="New chapter">+</button>
+        </div>
+        <div id="tree"></div>
+      </section>
+      <section class="side-section">
+        <div class="side-title">
+          <span>Notes</span>
+          <button id="add-note" class="ghost" title="New note">+</button>
+        </div>
+        <div id="notes"></div>
+      </section>
+      <footer id="side-footer">
+        <button id="export-json" class="ghost">Export</button>
+        <button id="import-json" class="ghost">Import</button>
+        <button id="export-md" class="ghost">Compile .md</button>
+        <button id="open-settings" class="ghost">Settings</button>
+        <input id="import-file" type="file" accept=".json" hidden>
+        <input id="font-file" type="file" accept=".woff2,.woff,.ttf,.otf" hidden>
+      </footer>
+    </aside>
+
+    <main id="main">
+      <div id="doc-bar">
+        <input id="doc-title" placeholder="Untitled" autocomplete="off">
+        <div id="doc-actions">
+          <span id="doc-words" class="muted"></span>
+          <button id="toggle-role" class="ghost"></button>
+          <button id="toggle-focus" class="ghost" title="Distraction-free">Focus</button>
+          <button id="delete-doc" class="ghost danger" title="Delete document">Delete</button>
+        </div>
+      </div>
+      <div id="editor" tabindex="-1"></div>
+      <div id="save-status" class="muted"></div>
+    </main>
+
+    <aside id="backlinks-panel">
+      <div class="side-title"><span>Backlinks</span></div>
+      <div id="backlinks"></div>
+    </aside>
+  </div>
+  <aside id="settings-panel" hidden></aside>
+  <div id="modal-root"></div>
+  <script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
