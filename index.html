@@ -15,7 +15,7 @@
       </header>
       <section class="side-section">
         <div class="side-title">
-          <span>Manuscript</span>
+          <span>Content</span>
           <button id="add-chapter" class="ghost" title="New chapter">+</button>
         </div>
         <div id="tree"></div>
@@ -29,6 +29,7 @@
       </section>
       <footer id="side-footer">
         <button id="open-settings" class="ghost">Settings</button>
+        <button id="open-info" class="ghost">Info</button>
         <div class="dropdown">
           <button id="file-menu-btn" class="ghost">File</button>
           <div id="file-menu" class="dropdown-menu" hidden>
@@ -49,11 +50,14 @@
           <span id="doc-words" class="muted"></span>
           <span class="doc-actions-divider"></span>
           <button id="toggle-role" class="ghost"></button>
+          <button id="add-subdoc" class="ghost" title="New document nested under this one">+ Subdoc</button>
           <button id="toggle-focus" class="ghost" title="Distraction-free">Focus</button>
           <button id="delete-doc" class="ghost danger" title="Delete document">Delete</button>
         </div>
       </div>
-      <div id="editor" tabindex="-1"></div>
+      <div id="editor">
+        <div id="ed-sheet" class="ed-sheet" tabindex="-1"></div>
+      </div>
       <div id="save-status" class="muted"></div>
     </main>
 
@@ -63,6 +67,7 @@
     </aside>
   </div>
   <aside id="settings-panel" hidden></aside>
+  <aside id="info-panel" hidden></aside>
   <div id="modal-root"></div>
   <script type="module" src="src/ui/app.js"></script>
 </body>

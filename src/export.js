@@ -1,7 +1,7 @@
 // export.js — project JSON export/import and compiled-manuscript Markdown.
 import { validateProject } from "./store.js";
 
-export const EXPORT_VERSION = 1;
+export const EXPORT_VERSION = 2; // v2: recursive Content tree
 
 export function exportProject(project) {
   validateProject(project, "export");
@@ -22,24 +22,24 @@ export function importProject(jsonString) {
   if (obj?.app !== "quickdraft")
     throw new Error("Import failed: not a QuickDraft export file.");
   if (obj.exportVersion !== EXPORT_VERSION)
-    throw new Error(`Import failed: export version ${obj.exportVersion} not supported.`);
+    throw new Error(
+      `Import failed: this file is export version ${obj.exportVersion}; this app reads version ${EXPORT_VERSION}. Re-export from the current app.`
+    );
   validateProject(obj.project, "import"); // throws CorruptStoreError with reason
   return obj.project;
 }
 
-// Compile manuscript tree in order into one Markdown document.
-// Chapter doc text under "# Title"; scenes separated by scene breaks.
+// Compile the Content tree depth-first into one Markdown document.
+// Heading level tracks depth: root docs get ##, their children ###, etc.,
+// capped at ###### (markdown's limit).
 export function compileManuscript(project) {
   const parts = [`# ${project.name}`, ""];
-  project.tree.forEach((ch, i) => {
-    const chDoc = project.docs[ch.docId];
-    parts.push(`## ${chDoc.title}`, "");
-    if (chDoc.text.trim()) parts.push(chDoc.text.trim(), "");
-    ch.children.forEach((sid, j) => {
-      if (j > 0 || chDoc.text.trim()) parts.push("* * *", "");
-      parts.push(project.docs[sid].text.trim(), "");
-    });
-    if (i < project.tree.length - 1) parts.push("");
-  });
+  const emit = (node, depth) => {
+    const doc = project.docs[node.docId];
+    parts.push(`${"#".repeat(Math.min(depth + 2, 6))} ${doc.title}`, "");
+    if (doc.text.trim()) parts.push(doc.text.trim(), "");
+    node.children.forEach((child) => emit(child, depth + 1));
+  };
+  project.tree.forEach((node) => emit(node, 0));
   return parts.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
 }

@@ -122,3 +122,77 @@ test("checksum is stable and order-sensitive", () => {
   assert.notEqual(checksum("abc"), checksum("acb"));
   assert.notEqual(checksum(""), checksum(" "));
 });
+
+// --- schema v2: recursive tree ---
+
+import { migrateV1, SCHEMA_VERSION } from "../src/store.js";
+import { promote } from "../src/model.js";
+
+test("SCHEMA_VERSION is 2", () => {
+  assert.equal(SCHEMA_VERSION, 2);
+});
+
+test("migrateV1 converts scene-id lists to nodes, preserving order", () => {
+  const v1 = {
+    name: "Old",
+    docs: {
+      a: { id: "a", title: "A", text: "" },
+      b: { id: "b", title: "B", text: "" },
+      c: { id: "c", title: "C", text: "" },
+    },
+    tree: [{ docId: "a", children: ["b", "c"] }],
+    settings: {},
+  };
+  const v2 = migrateV1(v1);
+  assert.deepEqual(v2.tree, [
+    { docId: "a", children: [{ docId: "b", children: [] }, { docId: "c", children: [] }] },
+  ]);
+  assert.equal(Object.keys(v2.docs).length, 3, "every doc preserved");
+});
+
+test("a stored v1 envelope loads via migration (no data loss)", () => {
+  const st = mockStorage();
+  // hand-build a v1 envelope the way v1 wrap() did
+  const v1project = {
+    name: "Legacy",
+    docs: {
+      a: { id: "a", title: "A", text: "one" },
+      b: { id: "b", title: "B", text: "two" },
+    },
+    tree: [{ docId: "a", children: ["b"] }],
+    settings: {},
+  };
+  const payload = JSON.stringify(v1project);
+  st.setItem(
+    "quickdraft:data",
+    JSON.stringify({ v: 1, savedAt: "2026-01-01T00:00:00Z", seq: 1, sum: checksum(payload), payload })
+  );
+  const loaded = createStore(st).load();
+  assert.equal(loaded.name, "Legacy");
+  assert.deepEqual(loaded.tree, [{ docId: "a", children: [{ docId: "b", children: [] }] }]);
+});
+
+test("v2 validation rejects duplicate tree membership and over-deep nesting", () => {
+  const s = createStore(mockStorage());
+  const p = createProject("Bad");
+  const d = createDoc(p, { title: "D", text: "" });
+  p.tree = [
+    { docId: d.id, children: [] },
+    { docId: d.id, children: [] },
+  ];
+  assert.throws(() => s.save(p), /appears twice/);
+
+  const deep = createProject("Deep");
+  let parent = null;
+  for (let i = 0; i < 8; i++) {
+    const doc = createDoc(deep, { title: `L${i}`, text: "" });
+    promote(deep, doc.id, parent);
+    parent = doc.id;
+  }
+  // force a 9th level directly, bypassing the model guard
+  let nodes = deep.tree;
+  while (nodes[0]?.children.length) nodes = nodes[0].children;
+  const extra = createDoc(deep, { title: "X", text: "" });
+  nodes[0].children.push({ docId: extra.id, children: [] });
+  assert.throws(() => s.save(deep), /deeper than 8/);
+});

@@ -16,7 +16,14 @@ Book-drafting web app with Obsidian-style [[wiki-links]] notes. See SPEC.md and 
 - Templates set formatting only, never structure (anti-Bibisco rule).
 - Data-loss guards are sacred: corrupted stores raise clear errors and offer
   snapshot recovery — never silently reset. Do not weaken store.js validation.
-- Notes and manuscript docs are the same type; tree membership decides which.
+- Notes and Content docs are the same type; tree membership decides which.
+  The Content tree is recursive (schema v2): nodes {docId, children:[node]},
+  max depth 8; demote ADOPTS children to the parent, never orphans them.
+  v1 stores migrate on load (store.js migrateV1). "Manuscript" is called
+  "Content" in the UI; code identifiers keep the old names where renaming
+  would churn history.
+- Keyboard shortcuts live in the KEYBINDS table in ui/app.js; the Info panel
+  renders from it — never hand-write shortcut docs elsewhere.
 - Creative/visual decisions belong to Finny — don't invent themes or copy.
 
 ## Definition of done

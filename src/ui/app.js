@@ -138,6 +138,7 @@ $("settings-panel").addEventListener("click", (e) => {
 });
 
 function openSettings() {
+  closeInfo(); // one side panel at a time
   $("settings-panel").hidden = false;
   renderSettingsPanel();
 }
@@ -146,8 +147,77 @@ function closeSettings() {
   $("settings-panel").hidden = true;
 }
 
-$("open-settings").addEventListener("click", () => {
+function toggleSettings() {
   $("settings-panel").hidden ? openSettings() : closeSettings();
+}
+
+$("open-settings").addEventListener("click", toggleSettings);
+
+// --- info panel ---
+
+// Single source of truth for shortcuts: the Info page renders from this
+// table, so docs can't drift from behavior.
+const KEYBINDS = [
+  { keys: ["Delete"], description: "Delete the open document (when not typing in it)" },
+  { keys: ["Enter"], description: "Confirm an open dialog" },
+  { keys: ["Esc"], description: "Close dialog or panel; exit focus mode" },
+  { keys: ["⌘/Ctrl", ","], description: "Toggle settings" },
+  { keys: ["⌘/Ctrl", "⇧", "F"], description: "Toggle focus mode" },
+  { keys: ["⌘/Ctrl", "E"], description: "Switch between sidebar and editor" },
+  { keys: ["⌘/Ctrl", "B"], description: "Bold (in the editor)" },
+  { keys: ["⌘/Ctrl", "I"], description: "Italic (in the editor)" },
+  { keys: ["⌘/Ctrl", "Z"], description: "Undo (⇧ for redo, in the editor)" },
+  { keys: ["Tab"], description: "Insert an indent (in the editor)" },
+];
+
+function renderInfoPanel() {
+  const panel = $("info-panel");
+  panel.textContent = "";
+  const add = (html) => panel.insertAdjacentHTML("beforeend", html);
+  add(`<div class="settings-head"><span>Info</span><button class="ghost" data-action="close-info">✕</button></div>`);
+
+  add(`<div class="set-label">Shortcuts</div>`);
+  const rows = KEYBINDS.map(
+    (k) =>
+      `<tr><td>${k.keys.map((x) => `<kbd>${x}</kbd>`).join(" ")}</td><td>${k.description}</td></tr>`
+  ).join("");
+  add(`<table class="kb-table">${rows}</table>`);
+
+  add(`<div class="set-label">Writing</div>
+  <div class="info-text">Lines format as you type: <kbd>#</kbd>, <kbd>##</kbd>,
+  <kbd>###</kbd> for headings, **bold**, *italic*, <kbd>&gt;</kbd> for a
+  quote, <kbd>-</kbd> or <kbd>1.</kbd> for lists, <kbd>---</kbd> for a
+  divider. Type [[ to link to any document — clicking a link to a name that
+  doesn't exist yet creates it as a note. Tab indents.</div>`);
+
+  add(`<div class="set-label">Documents</div>
+  <div class="info-text">Content holds your book in order; Notes hold
+  everything else. A note and a chapter are the same kind of document —
+  move them between sections with the button in the top bar. Backlinks
+  (right panel) list every document that links to the open one.</div>`);
+
+  add(`<div class="set-label">Storage</div>
+  <div class="info-text">Your project is saved in this browser, with
+  rolling snapshots for recovery. Browser storage can be cleared by the
+  system — export a JSON backup regularly (File → Export JSON).</div>`);
+}
+
+function openInfo() {
+  closeSettings();
+  $("info-panel").hidden = false;
+  renderInfoPanel();
+}
+
+function closeInfo() {
+  $("info-panel").hidden = true;
+}
+
+$("open-info").addEventListener("click", () => {
+  $("info-panel").hidden ? openInfo() : closeInfo();
+});
+
+$("info-panel").addEventListener("click", (e) => {
+  if (e.target.closest("[data-action='close-info']")) closeInfo();
 });
 
 // Close settings/file menu on outside click, and settings/file menu/focus
@@ -168,17 +238,93 @@ document.addEventListener("click", (e) => {
   if (!settingsPanel.hidden && !path.includes(settingsPanel) && !path.includes($("open-settings"))) {
     closeSettings();
   }
+  const infoPanel = $("info-panel");
+  if (!infoPanel.hidden && !path.includes(infoPanel) && !path.includes($("open-info"))) {
+    closeInfo();
+  }
   const fileMenu = $("file-menu");
   if (!fileMenu.hidden && !path.includes(fileMenu) && !path.includes($("file-menu-btn"))) {
     closeFileMenu();
   }
 });
 
+// --- keyboard shortcut layer (see KEYBINDS; Info page renders from it) ---
+
+// True when the keystroke is aimed at text entry — editing bindings must
+// never fire from these contexts.
+function inEditableContext(e) {
+  const t = e.target;
+  if (!t || !t.closest) return false;
+  return Boolean(
+    t.closest("#ed-sheet") ||
+      t.isContentEditable ||
+      /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)
+  );
+}
+
+function cycleSidebarEditor() {
+  const inSidebar = $("sidebar").contains(document.activeElement);
+  if (inSidebar) {
+    $("ed-sheet").focus();
+  } else {
+    const target =
+      $("sidebar").querySelector(".doc-item.active") ??
+      $("sidebar").querySelector(".doc-item");
+    target?.focus();
+  }
+}
+
+// ArrowUp/Down move through sidebar items in visual order; Enter on a
+// button already clicks natively.
+$("sidebar").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  const items = [...$("sidebar").querySelectorAll(".doc-item")];
+  const i = items.indexOf(document.activeElement);
+  if (i === -1) return;
+  e.preventDefault();
+  const next = items[i + (e.key === "ArrowDown" ? 1 : -1)];
+  next?.focus();
+});
+
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  if (!$("settings-panel").hidden) return closeSettings();
-  if (!$("file-menu").hidden) return closeFileMenu();
-  if (document.body.classList.contains("focus-mode")) exitFocusMode();
+  const mod = e.metaKey || e.ctrlKey;
+  const modalOpen = $("modal-root").childElementCount > 0;
+
+  // Modal has absolute priority: Enter confirms, Escape cancels.
+  if (modalOpen) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      ($("modal-root").querySelector(".primary") ?? $("modal-root").querySelector("button"))?.click();
+    } else if (e.key === "Escape") {
+      $("modal-root").textContent = "";
+    }
+    return;
+  }
+
+  if (e.key === "Escape") {
+    // autocomplete is handled inside the editor before this runs
+    if (!$("settings-panel").hidden) return closeSettings();
+    if (!$("info-panel").hidden) return closeInfo();
+    if (!$("file-menu").hidden) return closeFileMenu();
+    if (document.body.classList.contains("focus-mode")) exitFocusMode();
+    return;
+  }
+  if (mod && e.key === ",") {
+    e.preventDefault();
+    return toggleSettings();
+  }
+  if (mod && e.shiftKey && e.key.toLowerCase() === "f") {
+    e.preventDefault();
+    return document.body.classList.contains("focus-mode") ? exitFocusMode() : enterFocusMode();
+  }
+  if (mod && !e.shiftKey && e.key.toLowerCase() === "e") {
+    e.preventDefault();
+    return cycleSidebarEditor();
+  }
+  if ((e.key === "Delete" || e.key === "Backspace") && !mod && !inEditableContext(e)) {
+    e.preventDefault();
+    requestDeleteCurrentDoc();
+  }
 });
 
 $("font-file").addEventListener("change", async () => {
@@ -231,7 +377,7 @@ function touch(id, patch) {
 
 // --- editor wiring ---
 
-const editor = createEditor($("editor"), {
+const editor = createEditor($("ed-sheet"), {
   getText: () => project.docs[currentId]?.text ?? "",
   setText: (text) => {
     touch(currentId, { text });
@@ -273,26 +419,161 @@ function docButton(id, cls) {
   return b;
 }
 
+// Collapsed-state is UI preference, not project data — lives in its own key.
+const COLLAPSE_KEY = "quickdraft:collapsed";
+let collapsedIds;
+try {
+  collapsedIds = new Set(JSON.parse(localStorage.getItem(COLLAPSE_KEY) ?? "[]"));
+} catch {
+  collapsedIds = new Set();
+}
+function saveCollapsed() {
+  localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...collapsedIds]));
+}
+
+function treeItem(node, depth) {
+  const b = docButton(node.docId, "content");
+  b.style.paddingLeft = 8 + depth * 14 + "px";
+  b.draggable = true;
+  b.dataset.docId = node.docId;
+  const t = document.createElement("span");
+  t.className = "tree-toggle";
+  if (node.children.length) {
+    t.textContent = collapsedIds.has(node.docId) ? "▸" : "▾";
+    t.addEventListener("click", (e) => {
+      e.stopPropagation();
+      collapsedIds.has(node.docId) ? collapsedIds.delete(node.docId) : collapsedIds.add(node.docId);
+      saveCollapsed();
+      renderSidebar();
+    });
+  } else {
+    t.textContent = ""; // keeps text aligned with expandable siblings
+  }
+  b.prepend(t);
+  return b;
+}
+
 function renderSidebar() {
   $("project-name").textContent = project.name;
   const tree = $("tree");
   tree.textContent = "";
-  for (const ch of project.tree) {
-    tree.appendChild(docButton(ch.docId, "chapter"));
-    for (const s of ch.children) tree.appendChild(docButton(s, "scene"));
-  }
+  const emit = (nodes, depth) => {
+    for (const node of nodes) {
+      tree.appendChild(treeItem(node, depth));
+      if (node.children.length && !collapsedIds.has(node.docId)) emit(node.children, depth + 1);
+    }
+  };
+  emit(project.tree, 0);
   const notes = $("notes");
   notes.textContent = "";
-  for (const id of M.noteIds(project)) notes.appendChild(docButton(id, "note"));
+  for (const id of M.noteIds(project)) {
+    const b = docButton(id, "note");
+    b.draggable = true;
+    b.dataset.docId = id;
+    notes.appendChild(b);
+  }
   $("book-words").textContent = `${M.bookWords(project)} words`;
 }
+
+// --- sidebar drag & drop: reorder as sibling (top/bottom zones) or nest
+// inside (middle zone). Notes dragged into the tree are promoted. ---
+
+let dragId = null;
+
+function parentAndIndexOf(id) {
+  let out = null;
+  M.walkTree(project, (node, parent, _d, siblings) => {
+    if (node.docId === id) {
+      out = { parentId: parent ? parent.docId : null, index: siblings.indexOf(node) };
+      return false;
+    }
+  });
+  return out;
+}
+
+function clearDropMarkers() {
+  for (const el of document.querySelectorAll(".drop-before, .drop-after, .drop-into"))
+    el.classList.remove("drop-before", "drop-after", "drop-into");
+}
+
+function dropZone(e, item) {
+  const r = item.getBoundingClientRect();
+  const y = (e.clientY - r.top) / r.height;
+  return y < 0.25 ? "before" : y > 0.75 ? "after" : "into";
+}
+
+for (const container of ["tree", "notes"]) {
+  $(container).addEventListener("dragstart", (e) => {
+    const item = e.target.closest(".doc-item");
+    if (!item) return;
+    dragId = item.dataset.docId;
+    e.dataTransfer.effectAllowed = "move";
+  });
+}
+
+$("tree").addEventListener("dragover", (e) => {
+  if (!dragId) return;
+  e.preventDefault();
+  clearDropMarkers();
+  const item = e.target.closest(".doc-item");
+  if (item && item.dataset.docId !== dragId) item.classList.add("drop-" + dropZone(e, item));
+});
+
+$("tree").addEventListener("dragleave", clearDropMarkers);
+
+$("tree").addEventListener("drop", (e) => {
+  e.preventDefault();
+  clearDropMarkers();
+  if (!dragId) return;
+  const item = e.target.closest(".doc-item");
+  const isNote = M.treeRole(project, dragId) === "note";
+  try {
+    if (!item || item.dataset.docId === dragId) {
+      // empty area: append at root
+      if (isNote) M.promote(project, dragId);
+      else M.move(project, dragId, null, null);
+    } else {
+      const targetId = item.dataset.docId;
+      const zone = dropZone(e, item);
+      if (zone === "into") {
+        if (isNote) M.promote(project, dragId, targetId);
+        else M.move(project, dragId, targetId, null);
+      } else {
+        const pos = parentAndIndexOf(targetId);
+        const index = pos.index + (zone === "after" ? 1 : 0);
+        if (isNote) M.promote(project, dragId, pos.parentId, index);
+        else M.move(project, dragId, pos.parentId, index);
+      }
+    }
+    scheduleSave();
+    renderSidebar();
+  } catch (err) {
+    $("save-status").textContent = err.message; // cycle/depth guard, loudly
+  }
+  dragId = null;
+});
+
+// Dragging a content doc onto the Notes list demotes it (children adopted).
+$("notes").addEventListener("dragover", (e) => {
+  if (dragId && M.treeRole(project, dragId) === "content") e.preventDefault();
+});
+$("notes").addEventListener("drop", (e) => {
+  e.preventDefault();
+  if (dragId && M.treeRole(project, dragId) === "content") {
+    M.demote(project, dragId);
+    scheduleSave();
+    renderSidebar();
+  }
+  dragId = null;
+});
 
 function renderDocBar() {
   const doc = project.docs[currentId];
   if (!doc) return;
   $("doc-title").value = doc.title;
   const role = M.treeRole(project, currentId);
-  $("toggle-role").textContent = role === "note" ? "Add to Manuscript" : "Move to Notes";
+  $("toggle-role").textContent = role === "note" ? "Add to Content" : "Move to Notes";
+  $("add-subdoc").hidden = role !== "content";
 }
 
 function renderCounts() {
@@ -382,8 +663,9 @@ document.addEventListener("mousemove", (e) => {
   }
 });
 
-$("delete-doc").addEventListener("click", () => {
+function requestDeleteCurrentDoc() {
   const doc = project.docs[currentId];
+  if (!doc) return;
   modal("Delete document?", `“${doc.title}” will be permanently deleted.`, [
     ["Delete", () => {
       M.deleteDoc(project, currentId);
@@ -396,7 +678,9 @@ $("delete-doc").addEventListener("click", () => {
       renderAll();
     }],
   ]);
-});
+}
+
+$("delete-doc").addEventListener("click", requestDeleteCurrentDoc);
 
 // --- sidebar actions ---
 
@@ -409,6 +693,21 @@ $("add-chapter").addEventListener("click", () => {
 
 $("add-note").addEventListener("click", () => {
   const d = M.createDoc(project, { title: "New Note", text: "" });
+  scheduleSave();
+  open(d.id);
+});
+
+$("add-subdoc").addEventListener("click", () => {
+  const d = M.createDoc(project, { title: "New Document", text: "" });
+  try {
+    M.promote(project, d.id, currentId);
+  } catch (err) {
+    M.deleteDoc(project, d.id); // depth cap — don't leave a stray note
+    $("save-status").textContent = err.message;
+    return;
+  }
+  collapsedIds.delete(currentId); // reveal the new child
+  saveCollapsed();
   scheduleSave();
   open(d.id);
 });

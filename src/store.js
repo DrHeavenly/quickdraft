@@ -1,7 +1,7 @@
 // store.js — versioned persistence with corruption guards and rolling snapshots.
 // Storage is injected (localStorage in app, Map-like mock in tests).
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2; // v2: recursive Content tree (nodes all the way down)
 const DATA_KEY = "quickdraft:data";
 const SNAP_PREFIX = "quickdraft:snap:";
 export const SNAP_COUNT = 3;
@@ -42,7 +42,7 @@ function unwrap(raw, label) {
   }
   if (!envelope || typeof envelope !== "object")
     throw new CorruptStoreError(`${label}: unexpected shape.`);
-  if (envelope.v !== SCHEMA_VERSION)
+  if (envelope.v !== SCHEMA_VERSION && envelope.v !== 1)
     throw new CorruptStoreError(
       `${label}: schema version ${envelope.v}, expected ${SCHEMA_VERSION}.`
     );
@@ -54,8 +54,23 @@ function unwrap(raw, label) {
   } catch {
     throw new CorruptStoreError(`${label}: payload not valid JSON.`);
   }
+  if (envelope.v === 1) project = migrateV1(project, label);
   validateProject(project, label);
   return { project, savedAt: envelope.savedAt, seq: envelope.seq ?? 0 };
+}
+
+// v1 tree: [{docId, children: [docId, ...]}] (chapters with scene-id lists).
+// v2 tree: recursive [{docId, children: [node, ...]}]. Order is preserved.
+export function migrateV1(p, label = "migrate") {
+  if (!p || typeof p !== "object" || !Array.isArray(p.tree))
+    throw new CorruptStoreError(`${label}: v1 payload has no tree to migrate.`);
+  return {
+    ...p,
+    tree: p.tree.map((ch) => ({
+      docId: ch.docId,
+      children: (ch.children ?? []).map((sid) => ({ docId: sid, children: [] })),
+    })),
+  };
 }
 
 export function validateProject(p, label = "project") {
@@ -71,12 +86,19 @@ export function validateProject(p, label = "project") {
     if (typeof d.title !== "string" || typeof d.text !== "string")
       fail(`doc ${id}: missing title/text`);
   }
-  for (const ch of p.tree) {
-    if (!p.docs[ch.docId]) fail(`tree references missing doc ${ch.docId}`);
-    if (!Array.isArray(ch.children)) fail(`chapter ${ch.docId}: bad children`);
-    for (const s of ch.children)
-      if (!p.docs[s]) fail(`tree references missing scene doc ${s}`);
-  }
+  const seen = new Set();
+  const walk = (nodes, depth) => {
+    if (depth > 8) fail("tree nested deeper than 8 levels");
+    for (const node of nodes) {
+      if (!node || typeof node !== "object") fail("tree node is not an object");
+      if (!p.docs[node.docId]) fail(`tree references missing doc ${node.docId}`);
+      if (seen.has(node.docId)) fail(`doc ${node.docId} appears twice in the tree`);
+      seen.add(node.docId);
+      if (!Array.isArray(node.children)) fail(`node ${node.docId}: bad children`);
+      walk(node.children, depth + 1);
+    }
+  };
+  walk(p.tree, 1);
   if (p.settings != null && typeof p.settings !== "object") fail("bad settings");
   return true;
 }
