@@ -72,15 +72,25 @@ test("boot: starter project, contenteditable editor with a focused line", () => 
   const editor = doc.getElementById("editor");
   assert.equal(editor.contentEditable, "true");
   assert.ok(editor.querySelectorAll(".ed-line").length >= 1);
+  assert.equal(doc.querySelectorAll("textarea").length, 0, "no textarea anywhere");
+  assert.equal(editor.querySelectorAll(".ed-line.active").length, 0, "no .active line");
 });
 
-test("typing markdown persists via debounced autosave", async () => {
+test("typing markdown persists via debounced autosave, always rendered (no raw mode)", async () => {
   const el = selectLine(0);
   typeInto(el, "# Hello **world**");
+  // Every line is rendered immediately — no raw-text "active" mode and no
+  // textarea, ever, regardless of what's mid-edit.
+  assert.equal(doc.querySelectorAll("textarea").length, 0);
+  assert.equal(doc.querySelectorAll(".ed-line.active").length, 0);
+  const h1 = el.querySelector("h1");
+  assert.ok(h1, "line renders as a heading as soon as '# ' + text lands");
+  assert.ok(h1.innerHTML.includes("<strong>world</strong>"), "bold collapses inline, live");
   await new Promise((r) => setTimeout(r, 700));
   const raw = win.localStorage.getItem("quickdraft:data");
-  assert.ok(raw.includes("Hello **world**"));
+  assert.ok(raw.includes("Hello **world**"), "storage keeps raw markdown, not rendered HTML");
   assert.equal(doc.getElementById("save-status").textContent, "Saved");
+  assert.equal(doc.querySelectorAll(".ed-line.active").length, 0);
 });
 
 test("Enter splits the line; previous line renders as markdown HTML", () => {
@@ -110,11 +120,78 @@ test("backlinks panel lists the linking doc with snippet", () => {
   assert.ok(bl[0].querySelector(".snippet").textContent.includes("[[Mysterious Stranger]]"));
 });
 
+test("autocomplete: unclosed [[query keeps rendered- and raw-text offsets aligned", () => {
+  const editor = doc.getElementById("editor");
+  const last = editor.children[editor.children.length - 1];
+  selectLineEl(last, last.textContent.length);
+  key(last, "Enter");
+  const newLine = editor.children[editor.children.length - 1];
+  typeInto(newLine, "Another [[Myst");
+  const ac = doc.getElementById("autocomplete");
+  assert.ok(ac, "autocomplete opens for an unclosed [[query");
+  const match = [...ac.querySelectorAll("button")].find((b) => b.textContent === "Mysterious Stranger");
+  assert.ok(match, "query extracted as 'Myst' correctly despite preceding plain text");
+  match.dispatchEvent(new win.MouseEvent("mousedown", { bubbles: true }));
+  const link = newLine.querySelector("a.wikilink");
+  assert.ok(link, "accepted suggestion renders as a wikilink");
+  assert.equal(link.textContent, "Mysterious Stranger");
+});
+
 test("focus mode collapses to a single column and back", () => {
   doc.getElementById("toggle-focus").click();
   assert.ok(doc.body.classList.contains("focus-mode"));
   doc.getElementById("toggle-focus").click();
   assert.ok(!doc.body.classList.contains("focus-mode"));
+});
+
+test("focus mode hides the doc bar and save status; Escape exits", () => {
+  const docBar = doc.getElementById("doc-bar");
+  const saveStatus = doc.getElementById("save-status");
+  doc.getElementById("toggle-focus").click();
+  assert.ok(doc.body.classList.contains("focus-mode"));
+  assert.ok(docBar.hidden, "doc bar hidden in focus mode");
+  assert.ok(saveStatus.hidden, "save status hidden in focus mode");
+  key(doc.body, "Escape");
+  assert.ok(!doc.body.classList.contains("focus-mode"));
+  assert.ok(!docBar.hidden, "doc bar restored after Escape");
+  assert.ok(!saveStatus.hidden, "save status restored after Escape");
+});
+
+test("focus mode reveals the doc bar when the mouse nears the top", () => {
+  const docBar = doc.getElementById("doc-bar");
+  doc.getElementById("toggle-focus").click();
+  assert.ok(docBar.hidden);
+  doc.dispatchEvent(new win.MouseEvent("mousemove", { bubbles: true, clientY: 10 }));
+  assert.ok(!docBar.hidden, "revealed near top edge");
+  doc.dispatchEvent(new win.MouseEvent("mousemove", { bubbles: true, clientY: 300 }));
+  assert.ok(docBar.hidden, "hidden again once mouse moves away");
+  key(doc.body, "Escape"); // exit focus mode so later tests start clean
+});
+
+test("settings panel: open and close via the toggle button", () => {
+  const btn = doc.getElementById("open-settings");
+  const panel = doc.getElementById("settings-panel");
+  assert.ok(panel.hidden, "starts closed");
+  btn.click();
+  assert.ok(!panel.hidden, "opens on click");
+  btn.click();
+  assert.ok(panel.hidden, "closes when clicked again while open");
+});
+
+test("settings panel: close via the ✕ button", () => {
+  const panel = doc.getElementById("settings-panel");
+  doc.getElementById("open-settings").click();
+  assert.ok(!panel.hidden);
+  panel.querySelector('[data-action="close-settings"]').click();
+  assert.ok(panel.hidden);
+});
+
+test("settings panel: close via Escape", () => {
+  const panel = doc.getElementById("settings-panel");
+  doc.getElementById("open-settings").click();
+  assert.ok(!panel.hidden);
+  key(doc.body, "Escape");
+  assert.ok(panel.hidden);
 });
 
 test("settings panel opens; theme chip switches theme", () => {

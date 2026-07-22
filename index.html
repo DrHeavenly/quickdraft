@@ -10,7 +10,7 @@
   <div id="app">
     <aside id="sidebar">
       <header id="project-header">
-        <h1 id="project-name" title="Click to rename">QuickDraft</h1>
+        <h1 id="project-name" contenteditable="true" spellcheck="false" title="Click to rename">QuickDraft</h1>
         <span id="book-words" class="muted"></span>
       </header>
       <section class="side-section">
@@ -28,10 +28,15 @@
         <div id="notes"></div>
       </section>
       <footer id="side-footer">
-        <button id="export-json" class="ghost">Export</button>
-        <button id="import-json" class="ghost">Import</button>
-        <button id="export-md" class="ghost">Compile .md</button>
         <button id="open-settings" class="ghost">Settings</button>
+        <div class="dropdown">
+          <button id="file-menu-btn" class="ghost">File</button>
+          <div id="file-menu" class="dropdown-menu" hidden>
+            <button id="export-json">Export JSON</button>
+            <button id="import-json">Import JSON</button>
+            <button id="export-md">Compile .md</button>
+          </div>
+        </div>
         <input id="import-file" type="file" accept=".json" hidden>
         <input id="font-file" type="file" accept=".woff2,.woff,.ttf,.otf" hidden>
       </footer>
@@ -42,6 +47,7 @@
         <input id="doc-title" placeholder="Untitled" autocomplete="off">
         <div id="doc-actions">
           <span id="doc-words" class="muted"></span>
+          <span class="doc-actions-divider"></span>
           <button id="toggle-role" class="ghost"></button>
           <button id="toggle-focus" class="ghost" title="Distraction-free">Focus</button>
           <button id="delete-doc" class="ghost danger" title="Delete document">Delete</button>

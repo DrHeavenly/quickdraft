@@ -26,6 +26,18 @@ test("normalize: keeps valid choices and custom fonts; drops malformed", () => {
   assert.equal(s.font, "MyFont"); // custom font is a valid selection
 });
 
+test("normalize: migrates old theme ids to their new equivalents", () => {
+  assert.equal(normalizeSettings({ theme: "dark" }).theme, "midnight");
+  assert.equal(normalizeSettings({ theme: "warm" }).theme, "sepia");
+  assert.equal(normalizeSettings({ theme: "light" }).theme, "paper");
+});
+
+test("normalize: unknown theme id falls back to the default (graphite)", () => {
+  assert.equal(normalizeSettings({ theme: "neon" }).theme, "graphite");
+  assert.equal(normalizeSettings({}).theme, "graphite");
+  assert.equal(DEFAULT_SETTINGS.theme, "graphite");
+});
+
 test("fontStack: builtin, custom, and fallback", () => {
   assert.match(fontStack(normalizeSettings({ font: "times" })), /Times New Roman/);
   const s = normalizeSettings({ customFonts: [{ name: "Inky", dataUrl: "d" }], font: "Inky" });
@@ -61,10 +73,10 @@ test("applyTemplate: sets formatting, preserves theme and imported fonts", () =>
 });
 
 test("applyTemplate: blank resets formatting to app defaults", () => {
-  const messy = normalizeSettings({ fontSize: 28, page: true, paragraph: "indent", theme: "light" });
+  const messy = normalizeSettings({ fontSize: 28, page: true, paragraph: "indent", theme: "paper" });
   const blank = applyTemplate(messy, "blank");
   assert.equal(blank.fontSize, DEFAULT_SETTINGS.fontSize);
   assert.equal(blank.page, false);
   assert.equal(blank.paragraph, "space");
-  assert.equal(blank.theme, "light"); // theme untouched
+  assert.equal(blank.theme, "paper"); // theme untouched
 });

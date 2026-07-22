@@ -1,11 +1,16 @@
 // settings.js — themes, fonts, formatting. Pure logic; DOM application in ui/.
 
 export const THEMES = [
-  { id: "dark", label: "Dark" },
-  { id: "warm", label: "Warm Dark" },
-  { id: "light", label: "Light" },
+  { id: "graphite", label: "Graphite" },
+  { id: "midnight", label: "Midnight" },
+  { id: "oled", label: "OLED" },
+  { id: "paper", label: "Paper" },
   { id: "sepia", label: "Sepia" },
 ];
+
+// Old theme ids from before the palette rework. Unknown/removed ids fall
+// back to the new default (graphite) via the THEMES check below.
+const THEME_MIGRATIONS = { dark: "midnight", warm: "sepia", light: "paper" };
 
 export const FONTS = [
   { id: "georgia", label: "Georgia", stack: `Georgia, "Times New Roman", serif` },
@@ -19,7 +24,7 @@ export const FONTS = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  theme: "dark",
+  theme: "graphite",
   font: "georgia",
   fontSize: 17, // px
   lineHeight: 1.7,
@@ -41,8 +46,9 @@ export function normalizeSettings(s = {}) {
       )
     : [];
   const fontIds = new Set([...FONTS.map((f) => f.id), ...customFonts.map((f) => f.name)]);
+  const theme = THEME_MIGRATIONS[s.theme] ?? s.theme;
   return {
-    theme: THEMES.some((t) => t.id === s.theme) ? s.theme : d.theme,
+    theme: THEMES.some((t) => t.id === theme) ? theme : d.theme,
     font: fontIds.has(s.font) ? s.font : d.font,
     fontSize: clamp(s.fontSize, 12, 28, d.fontSize),
     lineHeight: clamp(s.lineHeight, 1.2, 2.5, d.lineHeight),

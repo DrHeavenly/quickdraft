@@ -1,6 +1,18 @@
 /* QuickDraft — dark-first, zero decorative animation, readability over flair. */
 
-:root[data-theme="dark"] {
+:root[data-theme="graphite"] {
+  --bg: #1b1c1e;
+  --bg-panel: #232527;
+  --bg-active: #2e3033;
+  --text: #d6d7d9;
+  --text-dim: #909398;
+  --accent: #9fb6d4;
+  --border: #323438;
+  --danger: #c96b6b;
+  --editor-bg: #1b1c1e;
+  --editor-text: #d6d7d9;
+}
+:root[data-theme="midnight"] {
   --bg: #16181d;
   --bg-panel: #1c1f26;
   --bg-active: #262a33;
@@ -12,44 +24,49 @@
   --editor-bg: #16181d;
   --editor-text: #d7dae0;
 }
-:root[data-theme="warm"] {
-  --bg: #1d1a17;
-  --bg-panel: #242019;
-  --bg-active: #2f2a21;
-  --text: #ddd3c4;
-  --text-dim: #9a8c7c;
-  --accent: #d8a657;
-  --border: #322c23;
-  --danger: #ea6962;
-  --editor-bg: #1d1a17;
-  --editor-text: #ddd3c4;
+:root[data-theme="oled"] {
+  --bg: #000000;
+  --bg-panel: #0d0d0d;
+  --bg-active: #1a1a1a;
+  --text: #c9c9c9;
+  --text-dim: #7a7a7a;
+  --accent: #8fa3bf;
+  --border: #222222;
+  --danger: #b85c5c;
+  --editor-bg: #000000;
+  --editor-text: #c9c9c9;
+}
+:root[data-theme="paper"] {
+  --bg: #fafaf8;
+  --bg-panel: #f1f1ee;
+  --bg-active: #e7e7e2;
+  --text: #1f1f1f;
+  --text-dim: #6f6f6a;
+  --accent: #4a6da7;
+  --border: #e2e2dd;
+  --danger: #a94438;
+  --editor-bg: #fafaf8;
+  --editor-text: #1f1f1f;
 }
 :root[data-theme="sepia"] {
-  --bg: #f4ecd8;
-  --bg-panel: #ece2c8;
-  --bg-active: #e2d5b5;
-  --text: #4a4030;
-  --text-dim: #8a7c62;
-  --accent: #9d5b2c;
-  --border: #d9cba9;
+  --bg: #f3ead7;
+  --bg-panel: #ebdfc4;
+  --bg-active: #e0d1ad;
+  --text: #43392a;
+  --text-dim: #857659;
+  --accent: #8c5a2e;
+  --border: #d8c8a4;
   --danger: #a94438;
-  --editor-bg: #f4ecd8;
-  --editor-text: #443a2a;
-}
-:root[data-theme="light"] {
-  --bg: #f7f6f3;
-  --bg-panel: #efede8;
-  --bg-active: #e4e1da;
-  --text: #2c2c2c;
-  --text-dim: #77726a;
-  --accent: #3b6ecc;
-  --border: #ddd9d0;
-  --danger: #b0413e;
-  --editor-bg: #f7f6f3;
-  --editor-text: #262626;
+  --editor-bg: #f3ead7;
+  --editor-text: #43392a;
 }
 
 * { box-sizing: border-box; margin: 0; }
+/* An ID/class rule setting `display` on an element outranks the UA's
+   `[hidden] { display: none }` (author origin beats UA regardless of
+   specificity), so panels styled with `display: flex` stay visible even
+   with the `hidden` attribute set. Force it back. */
+[hidden] { display: none !important; }
 html, body, #app { height: 100%; }
 body {
   background: var(--bg);
@@ -65,8 +82,6 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 #app { display: grid; grid-template-columns: 240px 1fr 260px; }
 body.focus-mode #app { grid-template-columns: 1fr; }
 body.focus-mode #sidebar, body.focus-mode #backlinks-panel { display: none; }
-body.focus-mode #doc-bar { border-bottom-color: transparent; }
-body.focus-mode #save-status { visibility: hidden; }
 
 /* sidebar */
 #sidebar {
@@ -75,7 +90,8 @@ body.focus-mode #save-status { visibility: hidden; }
   display: flex; flex-direction: column; overflow-y: auto;
 }
 #project-header { padding: 14px 14px 8px; }
-#project-name { font-size: 15px; font-weight: 600; cursor: text; }
+#project-name { font-size: 15px; font-weight: 600; cursor: text; outline: none; border-radius: 3px; }
+#project-name:focus { box-shadow: 0 0 0 1px var(--accent); }
 .side-section { padding: 8px 6px; }
 .side-title {
   display: flex; justify-content: space-between; align-items: center;
@@ -92,9 +108,20 @@ body.focus-mode #save-status { visibility: hidden; }
 .doc-item.scene { padding-left: 24px; font-size: 13px; }
 #side-footer {
   margin-top: auto; padding: 10px;
-  display: flex; gap: 4px; flex-wrap: wrap;
+  display: flex; gap: 6px; align-items: center;
   border-top: 1px solid var(--border);
 }
+
+.dropdown { position: relative; }
+.dropdown-menu {
+  position: absolute; bottom: 100%; left: 0; margin-bottom: 4px;
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px; min-width: 160px; z-index: 5;
+  display: flex; flex-direction: column;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+}
+.dropdown-menu button { text-align: left; padding: 6px 8px; border-radius: 4px; }
+.dropdown-menu button:hover { background: var(--bg-active); color: var(--text); }
 
 /* main */
 #main { display: flex; flex-direction: column; min-width: 0; }
@@ -106,7 +133,8 @@ body.focus-mode #save-status { visibility: hidden; }
   background: none; border: none; color: var(--text);
   font: 600 16px system-ui, sans-serif; outline: none; flex: 1; min-width: 0;
 }
-#doc-actions { display: flex; gap: 6px; align-items: center; }
+#doc-actions { display: flex; gap: 8px; align-items: center; }
+.doc-actions-divider { width: 1px; height: 16px; background: var(--border); }
 
 #editor {
   flex: 1; overflow-y: auto; outline: none;
@@ -122,7 +150,6 @@ body.focus-mode #save-status { visibility: hidden; }
   min-height: calc(1em * var(--editor-lh, 1.7));
   cursor: text; outline: none; white-space: pre-wrap; word-break: break-word;
 }
-.ed-line.active { background: var(--bg-active); border-radius: 3px; }
 .ed-line p, .ed-line blockquote, .ed-line .li { min-height: calc(1em * var(--editor-lh, 1.7)); }
 body.para-indent .ed-line p { text-indent: 1.5em; }
 
@@ -134,7 +161,6 @@ body.page-mode .ed-line {
 }
 body.page-mode .ed-line:first-child { padding-top: 0.75in; }
 body.page-mode .ed-line:last-child { padding-bottom: 0.75in; }
-body.page-mode .ed-line.active { background: var(--bg-active); }
 .ed-line h1 { font-size: 1.6em; margin: 0.4em 0 0.2em; }
 .ed-line h2 { font-size: 1.35em; margin: 0.35em 0 0.15em; }
 .ed-line h3 { font-size: 1.15em; margin: 0.3em 0 0.1em; }

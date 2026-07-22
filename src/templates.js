@@ -6,19 +6,19 @@ export const TEMPLATES = [
   {
     id: "novel",
     label: "Novel (6×9)",
-    description: "Book-like page column, Garamond, first-line indents.",
+    description: "6×9 page, Garamond, indented paragraphs.",
     settings: { font: "garamond", fontSize: 17, lineHeight: 1.6, paragraph: "indent", measure: 58, page: true },
   },
   {
     id: "manuscript",
     label: "Manuscript",
-    description: "Submission style: Times, double-spaced, indents.",
+    description: "Times, double-spaced, indented paragraphs.",
     settings: { font: "times", fontSize: 16, lineHeight: 2.2, paragraph: "indent", measure: 65, page: false },
   },
   {
     id: "blank",
-    label: "Blank (purist)",
-    description: "No presets. Pure flow editor, app defaults.",
+    label: "Blank",
+    description: "App defaults.",
     settings: {
       font: DEFAULT_SETTINGS.font,
       fontSize: DEFAULT_SETTINGS.fontSize,

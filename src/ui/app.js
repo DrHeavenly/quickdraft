@@ -68,23 +68,21 @@ function setSetting(patch) {
   renderSettingsPanel();
 }
 
+// Rebuilds panel contents on every change (chips, sliders, template picks all
+// call this). Interactive elements carry data-action so a single delegated
+// listener on the panel (wired once, below) handles clicks — no per-render
+// addEventListener calls to accumulate or go stale.
 function renderSettingsPanel() {
   const panel = $("settings-panel");
-  if (panel.hidden) return;
   const s = normalizeSettings(project.settings);
   panel.textContent = "";
   const add = (html) => panel.insertAdjacentHTML("beforeend", html);
 
-  add(`<div class="settings-head"><span>Settings</span><button class="ghost" id="close-settings">✕</button></div>`);
+  add(`<div class="settings-head"><span>Settings</span><button class="ghost" data-action="close-settings">✕</button></div>`);
 
-  add(`<div class="set-label">Theme</div><div class="set-row" id="set-themes"></div>`);
-  for (const t of THEMES) {
-    const b = document.createElement("button");
-    b.className = "chip" + (s.theme === t.id ? " on" : "");
-    b.textContent = t.label;
-    b.addEventListener("click", () => setSetting({ theme: t.id }));
-    panel.querySelector("#set-themes").appendChild(b);
-  }
+  add(`<div class="set-label">Theme</div><div class="set-row">${THEMES.map(
+    (t) => `<button class="chip${s.theme === t.id ? " on" : ""}" data-action="set-theme" data-value="${t.id}">${t.label}</button>`
+  ).join("")}</div>`);
 
   add(`<div class="set-label">Font</div>`);
   const sel = document.createElement("select");
@@ -98,11 +96,7 @@ function renderSettingsPanel() {
   }
   sel.addEventListener("change", () => setSetting({ font: sel.value }));
   panel.appendChild(sel);
-  const imp = document.createElement("button");
-  imp.className = "ghost";
-  imp.textContent = "Import font file…";
-  imp.addEventListener("click", () => $("font-file").click());
-  panel.appendChild(imp);
+  add(`<button class="ghost" data-action="import-font">Import font…</button>`);
 
   const slider = (label, key, min, max, step, val) => {
     add(`<div class="set-label">${label} <span class="muted">${val}</span></div>`);
@@ -115,40 +109,65 @@ function renderSettingsPanel() {
   slider("Line height", "lineHeight", 1.2, 2.5, 0.1, s.lineHeight);
   if (!s.page) slider("Line width (ch)", "measure", 40, 100, 1, s.measure);
 
-  add(`<div class="set-label">Paragraphs</div><div class="set-row" id="set-para"></div>`);
-  for (const [id, label] of [["space", "Spaced"], ["indent", "Indented"]]) {
-    const b = document.createElement("button");
-    b.className = "chip" + (s.paragraph === id ? " on" : "");
-    b.textContent = label;
-    b.addEventListener("click", () => setSetting({ paragraph: id }));
-    panel.querySelector("#set-para").appendChild(b);
-  }
+  add(`<div class="set-label">Paragraphs</div><div class="set-row">${[["space", "Spaced"], ["indent", "Indented"]].map(
+    ([id, label]) => `<button class="chip${s.paragraph === id ? " on" : ""}" data-action="set-paragraph" data-value="${id}">${label}</button>`
+  ).join("")}</div>`);
 
   add(`<div class="set-label">Templates</div>`);
   for (const t of TEMPLATES) {
-    const b = document.createElement("button");
-    b.className = "template-btn";
-    b.innerHTML = `<div class="t-label"></div><div class="muted"></div>`;
-    b.querySelector(".t-label").textContent = t.label + (t.id === "novel" ? (s.page ? " ✓" : "") : "");
-    b.querySelector(".muted").textContent = t.description;
-    b.addEventListener("click", () => {
-      project.settings = applyTemplate(project.settings, t.id);
-      applySettings();
-      scheduleSave();
-      renderSettingsPanel();
-    });
-    panel.appendChild(b);
+    add(`<button class="template-btn" data-action="apply-template" data-value="${t.id}">
+      <div class="t-label">${t.label}${t.id === "novel" && s.page ? " ✓" : ""}</div>
+      <div class="muted">${t.description}</div>
+    </button>`);
   }
+}
 
-  panel.querySelector("#close-settings").addEventListener("click", () => {
-    panel.hidden = true;
-  });
+$("settings-panel").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  const { action, value } = btn.dataset;
+  if (action === "close-settings") closeSettings();
+  else if (action === "set-theme") setSetting({ theme: value });
+  else if (action === "set-paragraph") setSetting({ paragraph: value });
+  else if (action === "apply-template") {
+    project.settings = applyTemplate(project.settings, value);
+    applySettings();
+    scheduleSave();
+    renderSettingsPanel();
+  } else if (action === "import-font") $("font-file").click();
+});
+
+function openSettings() {
+  $("settings-panel").hidden = false;
+  renderSettingsPanel();
+}
+
+function closeSettings() {
+  $("settings-panel").hidden = true;
 }
 
 $("open-settings").addEventListener("click", () => {
-  const panel = $("settings-panel");
-  panel.hidden = !panel.hidden;
-  renderSettingsPanel();
+  $("settings-panel").hidden ? openSettings() : closeSettings();
+});
+
+// Close settings/file menu on outside click, and settings/file menu/focus
+// mode on Escape — one listener each, not per-widget.
+document.addEventListener("click", (e) => {
+  const settingsPanel = $("settings-panel");
+  if (!settingsPanel.hidden && !settingsPanel.contains(e.target) && !e.target.closest("#open-settings")) {
+    closeSettings();
+  }
+  const fileMenu = $("file-menu");
+  if (!fileMenu.hidden && !fileMenu.contains(e.target) && !e.target.closest("#file-menu-btn")) {
+    closeFileMenu();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("settings-panel").hidden) return closeSettings();
+  if (!$("file-menu").hidden) return closeFileMenu();
+  if (document.body.classList.contains("focus-mode")) exitFocusMode();
 });
 
 $("font-file").addEventListener("change", async () => {
@@ -176,7 +195,7 @@ function showRecoveryModal(err) {
     `${err.message} Your data has NOT been deleted. ` +
       (snaps.length
         ? `${snaps.length} snapshot(s) are available to restore.`
-        : "No snapshots are available — export the raw data and contact support... which is you."),
+        : "No snapshots are available."),
     snaps.length
       ? [["Restore newest snapshot", () => { project = store.recover(); currentId = project.tree[0]?.docId ?? null; renderAll(); }]]
       : []
@@ -262,8 +281,7 @@ function renderDocBar() {
   if (!doc) return;
   $("doc-title").value = doc.title;
   const role = M.treeRole(project, currentId);
-  $("toggle-role").textContent =
-    role === "note" ? "→ Manuscript" : `→ Note (${role})`;
+  $("toggle-role").textContent = role === "note" ? "Add to Manuscript" : "Move to Notes";
 }
 
 function renderCounts() {
@@ -312,9 +330,29 @@ $("toggle-role").addEventListener("click", () => {
   renderAll();
 });
 
-$("toggle-focus").addEventListener("click", () =>
-  document.body.classList.toggle("focus-mode")
-);
+function enterFocusMode() {
+  document.body.classList.add("focus-mode");
+  $("doc-bar").hidden = true;
+  $("save-status").hidden = true;
+}
+
+function exitFocusMode() {
+  document.body.classList.remove("focus-mode");
+  $("doc-bar").hidden = false;
+  $("save-status").hidden = false;
+}
+
+$("toggle-focus").addEventListener("click", () => {
+  document.body.classList.contains("focus-mode") ? exitFocusMode() : enterFocusMode();
+});
+
+// Reveal the doc bar (and its Focus/role/Delete controls) while the mouse is
+// near the top edge; hide it again once the mouse moves away. No transition —
+// instant per the no-decorative-animation rule.
+document.addEventListener("mousemove", (e) => {
+  if (!document.body.classList.contains("focus-mode")) return;
+  $("doc-bar").hidden = e.clientY > 60;
+});
 
 $("delete-doc").addEventListener("click", () => {
   const doc = project.docs[currentId];
@@ -347,12 +385,23 @@ $("add-note").addEventListener("click", () => {
   open(d.id);
 });
 
-$("project-name").addEventListener("click", () => {
-  const name = prompt("Project name:", project.name);
-  if (name?.trim()) {
-    project.name = name.trim();
+$("project-name").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    $("project-name").blur();
+  } else if (e.key === "Escape") {
+    $("project-name").textContent = project.name;
+    $("project-name").blur();
+  }
+});
+
+$("project-name").addEventListener("blur", () => {
+  const el = $("project-name");
+  const name = el.textContent.trim() || project.name;
+  el.textContent = name;
+  if (name !== project.name) {
+    project.name = name;
     scheduleSave();
-    renderSidebar();
   }
 });
 
@@ -366,17 +415,34 @@ function download(filename, text, type) {
   URL.revokeObjectURL(a.href);
 }
 
+function openFileMenu() {
+  $("file-menu").hidden = false;
+}
+
+function closeFileMenu() {
+  $("file-menu").hidden = true;
+}
+
+$("file-menu-btn").addEventListener("click", () => {
+  $("file-menu").hidden ? openFileMenu() : closeFileMenu();
+});
+
 $("export-json").addEventListener("click", () => {
+  closeFileMenu();
   editor.commit();
   download(`${project.name}.quickdraft.json`, exportProject(project), "application/json");
 });
 
 $("export-md").addEventListener("click", () => {
+  closeFileMenu();
   editor.commit();
   download(`${project.name}.md`, compileManuscript(project), "text/markdown");
 });
 
-$("import-json").addEventListener("click", () => $("import-file").click());
+$("import-json").addEventListener("click", () => {
+  closeFileMenu();
+  $("import-file").click();
+});
 $("import-file").addEventListener("change", async () => {
   const file = $("import-file").files[0];
   if (!file) return;
