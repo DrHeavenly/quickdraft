@@ -66,7 +66,7 @@ test("applyTemplate: sets formatting, preserves theme and imported fonts", () =>
   const novel = applyTemplate(cur, "novel");
   assert.equal(novel.page, true);
   assert.equal(novel.font, "garamond");
-  assert.equal(novel.paragraph, "indent");
+  assert.equal(novel.paragraph, "space"); // templates don't force indent; untouched from cur
   assert.equal(novel.theme, "sepia"); // preserved
   assert.equal(novel.customFonts.length, 1); // preserved
   assert.throws(() => applyTemplate(cur, "nope"), /Unknown template/);

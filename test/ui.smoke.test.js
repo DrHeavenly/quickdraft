@@ -49,6 +49,23 @@ function key(el, k) {
   el.dispatchEvent(new win.KeyboardEvent("keydown", { key: k, bubbles: true }));
 }
 
+// Unlike selectLineEl (which only special-cases a bare first text node, and
+// otherwise anchors at el's own child-index — fine for offset-only checks
+// but not precise enough for Range.insertNode), this finds the actual last
+// text node in a rendered (possibly nested) line and anchors there.
+function selectDeepEnd(el) {
+  const walker = doc.createTreeWalker(el, win.NodeFilter.SHOW_TEXT);
+  let lastText = null, n;
+  while ((n = walker.nextNode())) lastText = n;
+  const range = doc.createRange();
+  if (lastText) range.setStart(lastText, lastText.textContent.length);
+  else range.selectNodeContents(el);
+  range.collapse(true);
+  const sel = win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
 before(async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   dom = new JSDOM(html, { url: "http://localhost/", runScripts: "outside-only", pretendToBeVisual: true });
@@ -137,6 +154,16 @@ test("autocomplete: unclosed [[query keeps rendered- and raw-text offsets aligne
   assert.equal(link.textContent, "Mysterious Stranger");
 });
 
+test("Tab inserts a literal tab character instead of moving focus", () => {
+  const editor = doc.getElementById("editor");
+  const el = editor.children[editor.children.length - 1];
+  editor.focus();
+  selectDeepEnd(el);
+  key(el, "Tab");
+  assert.equal(doc.activeElement, editor, "focus stays in the editor, not shifted away");
+  assert.ok(el.dataset.raw.includes("\t"), "raw line contains a literal tab character");
+});
+
 test("focus mode collapses to a single column and back", () => {
   doc.getElementById("toggle-focus").click();
   assert.ok(doc.body.classList.contains("focus-mode"));
@@ -157,14 +184,16 @@ test("focus mode hides the doc bar and save status; Escape exits", () => {
   assert.ok(!saveStatus.hidden, "save status restored after Escape");
 });
 
-test("focus mode reveals the doc bar when the mouse nears the top", () => {
+test("focus mode reveals the doc bar when the mouse nears the top, hides after a debounced grace period", async () => {
   const docBar = doc.getElementById("doc-bar");
   doc.getElementById("toggle-focus").click();
   assert.ok(docBar.hidden);
   doc.dispatchEvent(new win.MouseEvent("mousemove", { bubbles: true, clientY: 10 }));
   assert.ok(!docBar.hidden, "revealed near top edge");
   doc.dispatchEvent(new win.MouseEvent("mousemove", { bubbles: true, clientY: 300 }));
-  assert.ok(docBar.hidden, "hidden again once mouse moves away");
+  assert.ok(!docBar.hidden, "not hidden immediately — debounce grace period hasn't elapsed");
+  await new Promise((r) => setTimeout(r, 350));
+  assert.ok(docBar.hidden, "hidden once the ~300ms grace period passes without returning");
   key(doc.body, "Escape"); // exit focus mode so later tests start clean
 });
 
@@ -194,13 +223,18 @@ test("settings panel: close via Escape", () => {
   assert.ok(panel.hidden);
 });
 
-test("settings panel opens; theme chip switches theme", () => {
+test("settings panel opens; theme chip switches theme; panel stays open through it", () => {
   doc.getElementById("open-settings").click();
   const panel = doc.getElementById("settings-panel");
   assert.ok(!panel.hidden);
   const sepia = [...panel.querySelectorAll(".chip")].find((c) => c.textContent === "Sepia");
   sepia.click();
   assert.equal(doc.documentElement.dataset.theme, "sepia");
+  // The chip click rebuilds the panel's DOM (setSetting -> renderSettingsPanel)
+  // before the document-level outside-click handler runs in the same click's
+  // bubble phase. That handler must not mistake the now-detached old chip
+  // for a click outside the panel and close it.
+  assert.ok(!panel.hidden, "panel stays open after a click on a control inside it");
 });
 
 test("novel template applies page mode + indents, preserves theme", () => {
@@ -210,7 +244,7 @@ test("novel template applies page mode + indents, preserves theme", () => {
   );
   novel.click();
   assert.ok(doc.body.classList.contains("page-mode"));
-  assert.ok(doc.body.classList.contains("para-indent"));
+  assert.ok(!doc.body.classList.contains("para-indent"), "templates no longer force indent");
   assert.equal(doc.documentElement.dataset.theme, "sepia"); // preserved
   assert.equal(doc.documentElement.style.getPropertyValue("--measure"), "6in");
 });

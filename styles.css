@@ -1,4 +1,8 @@
-/* QuickDraft — dark-first, zero decorative animation, readability over flair. */
+/* QuickDraft — dark-first, zero decorative animation, readability over flair.
+   Exception, by explicit direction: a restrained "liquid glass" pass adds
+   120–150ms opacity/transform motion ONLY to the settings panel, the File
+   dropdown, and the focus-mode doc-bar reveal (see "glass enhancement" at
+   the bottom). Nothing else animates. */
 
 :root[data-theme="graphite"] {
   --bg: #1b1c1e;
@@ -11,6 +15,10 @@
   --danger: #c96b6b;
   --editor-bg: #1b1c1e;
   --editor-text: #d6d7d9;
+  --glass-bg: rgba(35, 37, 39, 0.8);
+  --glass-chrome-bg: rgba(35, 37, 39, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-shadow: rgba(0, 0, 0, 0.45);
 }
 :root[data-theme="midnight"] {
   --bg: #16181d;
@@ -23,6 +31,10 @@
   --danger: #e06c75;
   --editor-bg: #16181d;
   --editor-text: #d7dae0;
+  --glass-bg: rgba(28, 31, 38, 0.8);
+  --glass-chrome-bg: rgba(28, 31, 38, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-shadow: rgba(0, 0, 0, 0.45);
 }
 :root[data-theme="oled"] {
   --bg: #000000;
@@ -35,6 +47,15 @@
   --danger: #b85c5c;
   --editor-bg: #000000;
   --editor-text: #c9c9c9;
+  /* True black has almost nothing for backdrop-filter to blur, and its
+     lowest-contrast text (text-dim) is already close to the AA floor at
+     full opacity, so this theme gets the most conservative glass: higher
+     base opacity and a stronger border/shadow so surfaces still read as
+     distinct edges rather than washing into the black. */
+  --glass-bg: rgba(13, 13, 13, 0.85);
+  --glass-chrome-bg: rgba(13, 13, 13, 0.95);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-shadow: rgba(0, 0, 0, 0.6);
 }
 :root[data-theme="paper"] {
   --bg: #fafaf8;
@@ -47,6 +68,10 @@
   --danger: #a94438;
   --editor-bg: #fafaf8;
   --editor-text: #1f1f1f;
+  --glass-bg: rgba(241, 241, 238, 0.8);
+  --glass-chrome-bg: rgba(241, 241, 238, 0.94);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: rgba(0, 0, 0, 0.14);
 }
 :root[data-theme="sepia"] {
   --bg: #f3ead7;
@@ -59,6 +84,13 @@
   --danger: #a94438;
   --editor-bg: #f3ead7;
   --editor-text: #43392a;
+  /* Sepia's muted text is already the tightest AA margin of any theme at
+     full opacity (pre-existing, not introduced here) — a slightly higher
+     base opacity keeps glass from eroding it further. */
+  --glass-bg: rgba(235, 223, 196, 0.85);
+  --glass-chrome-bg: rgba(235, 223, 196, 0.94);
+  --glass-border: rgba(0, 0, 0, 0.1);
+  --glass-shadow: rgba(0, 0, 0, 0.18);
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -115,10 +147,18 @@ body.focus-mode #sidebar, body.focus-mode #backlinks-panel { display: none; }
 .dropdown { position: relative; }
 .dropdown-menu {
   position: absolute; bottom: 100%; left: 0; margin-bottom: 4px;
-  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px;
   padding: 4px; min-width: 160px; z-index: 5;
   display: flex; flex-direction: column;
   box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+  opacity: 1; transform: translateY(0);
+  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+}
+.dropdown-menu[hidden] {
+  display: flex !important;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(6px);
 }
 .dropdown-menu button { text-align: left; padding: 6px 8px; border-radius: 4px; }
 .dropdown-menu button:hover { background: var(--bg-active); color: var(--text); }
@@ -129,6 +169,16 @@ body.focus-mode #sidebar, body.focus-mode #backlinks-panel { display: none; }
   display: flex; justify-content: space-between; align-items: center;
   padding: 10px 24px; border-bottom: 1px solid var(--border);
 }
+body.focus-mode #doc-bar {
+  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+  opacity: 1; transform: translateY(0);
+}
+body.focus-mode #doc-bar[hidden] {
+  display: flex !important;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-8px);
+}
 #doc-title {
   background: none; border: none; color: var(--text);
   font: 600 16px system-ui, sans-serif; outline: none; flex: 1; min-width: 0;
@@ -138,7 +188,7 @@ body.focus-mode #sidebar, body.focus-mode #backlinks-panel { display: none; }
 
 #editor {
   flex: 1; overflow-y: auto; outline: none;
-  padding: 40px 0 40vh;
+  padding: 28px 0 40vh;
   background: var(--editor-bg);
 }
 .ed-line {
@@ -175,12 +225,24 @@ body.page-mode .ed-line:last-child { padding-bottom: 0.75in; }
 .wikilink.dangling { opacity: 0.6; }
 #save-status { padding: 4px 24px 10px; text-align: right; }
 
-/* settings panel */
+/* settings panel — full-height, flush against the right edge, so only the
+   two inward-facing corners round (12px on the outer viewport corners
+   would just notch a sliver of the page background at the screen's own
+   edge, which reads as a glitch, not a floating card). */
 #settings-panel {
-  position: fixed; top: 0; right: 0; bottom: 0; width: 280px; z-index: 5;
+  position: fixed; top: 0; right: 0; bottom: 0; width: 280px; height: 100vh; z-index: 5;
   background: var(--bg-panel); border-left: 1px solid var(--border);
-  padding: 14px; overflow-y: auto;
+  border-radius: 12px 0 0 12px;
+  padding: 14px; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  opacity: 1; transform: translateX(0);
+  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+}
+#settings-panel[hidden] {
+  display: flex !important;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(16px);
 }
 .settings-head {
   display: flex; justify-content: space-between; align-items: center;
@@ -221,7 +283,7 @@ body.page-mode .ed-line:last-child { padding-bottom: 0.75in; }
 /* autocomplete */
 #autocomplete {
   position: absolute; z-index: 10;
-  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px;
   max-height: 200px; overflow-y: auto; min-width: 180px;
   box-shadow: 0 4px 16px rgba(0,0,0,0.35);
 }
@@ -234,7 +296,7 @@ body.page-mode .ed-line:last-child { padding-bottom: 0.75in; }
   background: rgba(0,0,0,0.55);
 }
 .modal {
-  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px;
   padding: 20px; max-width: 440px; width: 90%;
 }
 .modal h2 { font-size: 16px; margin-bottom: 8px; }
@@ -242,4 +304,30 @@ body.page-mode .ed-line:last-child { padding-bottom: 0.75in; }
 .modal .actions { display: flex; gap: 8px; justify-content: flex-end; }
 .modal .primary {
   background: var(--accent); color: var(--bg); padding: 6px 14px; border-radius: 5px;
+}
+
+/* ---- liquid glass enhancement ----
+   Solid colors above are the baseline/fallback for every browser. Where
+   backdrop-filter is supported, floating surfaces (settings panel, File
+   dropdown, autocomplete, modals) become translucent + blurred + saturated
+   with a soft low-opacity edge and a wide shadow; fixed chrome (sidebar,
+   backlinks, doc bar) gets a much subtler translucency + blur so the editor
+   reads as the one fully solid layer. Motion (opacity/transform/visibility,
+   120–150ms ease) is defined outside this block since it doesn't depend on
+   backdrop-filter support — browsers without it still animate open/close,
+   they just don't get the frosted look. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  #sidebar, #backlinks-panel, #doc-bar {
+    background: var(--glass-chrome-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  #settings-panel, .dropdown-menu, #autocomplete, .modal {
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px) saturate(1.3);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  }
+  #settings-panel { border-left-color: var(--glass-border); box-shadow: -8px 0 32px var(--glass-shadow); }
+  .dropdown-menu, #autocomplete, .modal { border-color: var(--glass-border); box-shadow: 0 12px 40px var(--glass-shadow); }
 }

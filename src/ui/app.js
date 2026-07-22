@@ -152,13 +152,24 @@ $("open-settings").addEventListener("click", () => {
 
 // Close settings/file menu on outside click, and settings/file menu/focus
 // mode on Escape — one listener each, not per-widget.
+//
+// Uses composedPath() rather than settingsPanel.contains(e.target) / e.target
+// deliberately: a click on a chip runs setSetting() -> renderSettingsPanel(),
+// which rebuilds the panel's DOM (panel.textContent = "" then re-adds fresh
+// nodes) *before* this listener runs, since it's later in the same click's
+// bubble phase. By then the original e.target (the old chip) has already
+// been detached, so `.contains(e.target)` sees a node that isn't inside
+// anything anymore and misreads the click as "outside" — closing the panel
+// out from under itself. composedPath() is captured at dispatch time and
+// stays correct regardless of DOM mutations a handler makes along the way.
 document.addEventListener("click", (e) => {
+  const path = e.composedPath();
   const settingsPanel = $("settings-panel");
-  if (!settingsPanel.hidden && !settingsPanel.contains(e.target) && !e.target.closest("#open-settings")) {
+  if (!settingsPanel.hidden && !path.includes(settingsPanel) && !path.includes($("open-settings"))) {
     closeSettings();
   }
   const fileMenu = $("file-menu");
-  if (!fileMenu.hidden && !fileMenu.contains(e.target) && !e.target.closest("#file-menu-btn")) {
+  if (!fileMenu.hidden && !path.includes(fileMenu) && !path.includes($("file-menu-btn"))) {
     closeFileMenu();
   }
 });
@@ -330,14 +341,18 @@ $("toggle-role").addEventListener("click", () => {
   renderAll();
 });
 
+let focusRevealTimer = null;
+
 function enterFocusMode() {
   document.body.classList.add("focus-mode");
+  clearTimeout(focusRevealTimer);
   $("doc-bar").hidden = true;
   $("save-status").hidden = true;
 }
 
 function exitFocusMode() {
   document.body.classList.remove("focus-mode");
+  clearTimeout(focusRevealTimer);
   $("doc-bar").hidden = false;
   $("save-status").hidden = false;
 }
@@ -347,11 +362,24 @@ $("toggle-focus").addEventListener("click", () => {
 });
 
 // Reveal the doc bar (and its Focus/role/Delete controls) while the mouse is
-// near the top edge; hide it again once the mouse moves away. No transition —
-// instant per the no-decorative-animation rule.
+// near the top edge OR already over the revealed bar itself — moving onto
+// the bar must not immediately re-hide it just because its own height
+// pushes past the 60px zone. Hiding is debounced by ~300ms so a pointer
+// sitting right at the boundary doesn't flap the bar in and out. No
+// transition on the reveal itself — instant per the no-decorative-animation
+// rule; the debounce is about when we decide to hide, not how it animates.
 document.addEventListener("mousemove", (e) => {
   if (!document.body.classList.contains("focus-mode")) return;
-  $("doc-bar").hidden = e.clientY > 60;
+  const docBar = $("doc-bar");
+  const rect = docBar.getBoundingClientRect();
+  const overBar =
+    e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+  clearTimeout(focusRevealTimer);
+  if (e.clientY <= 60 || overBar) {
+    docBar.hidden = false;
+  } else {
+    focusRevealTimer = setTimeout(() => { docBar.hidden = true; }, 300);
+  }
 });
 
 $("delete-doc").addEventListener("click", () => {

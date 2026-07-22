@@ -6,14 +6,14 @@ export const TEMPLATES = [
   {
     id: "novel",
     label: "Novel (6×9)",
-    description: "6×9 page, Garamond, indented paragraphs.",
-    settings: { font: "garamond", fontSize: 17, lineHeight: 1.6, paragraph: "indent", measure: 58, page: true },
+    description: "6×9 page, Garamond.",
+    settings: { font: "garamond", fontSize: 17, lineHeight: 1.6, measure: 58, page: true },
   },
   {
     id: "manuscript",
     label: "Manuscript",
-    description: "Times, double-spaced, indented paragraphs.",
-    settings: { font: "times", fontSize: 16, lineHeight: 2.2, paragraph: "indent", measure: 65, page: false },
+    description: "Times, double-spaced.",
+    settings: { font: "times", fontSize: 16, lineHeight: 2.2, measure: 65, page: false },
   },
   {
     id: "blank",

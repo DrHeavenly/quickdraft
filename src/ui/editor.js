@@ -538,6 +538,24 @@ export function createEditor(container, cb) {
       setCaret(el, off);
       commit();
       noteStructuralEdit(before);
+    } else if (e.key === "Tab" && sel && sel.rangeCount) {
+      // Plain character insertion, not a structural op — indentation is
+      // manual now (paragraph:"indent" templates were removed), so Tab
+      // types a literal tab instead of shifting focus off the editor.
+      // white-space: pre-wrap on .ed-line already preserves it visually.
+      e.preventDefault();
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const tabNode = document.createTextNode("\t");
+      range.insertNode(tabNode);
+      range.setStartAfter(tabNode);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      reconcileLine(activeIndex);
+      commit();
+      updateAutocomplete();
+      noteTextEdit();
     }
   });
 
