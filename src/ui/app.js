@@ -45,9 +45,10 @@ function applySettings() {
   r.setProperty("--editor-font", fontStack(s));
   r.setProperty("--editor-size", s.fontSize + "px");
   r.setProperty("--editor-lh", String(s.lineHeight));
-  r.setProperty("--measure", s.page ? "6in" : s.measure + "ch");
+  r.setProperty("--measure", s.page === "6x9" ? "6in" : s.page === "letter" ? "8.5in" : s.measure + "ch");
+  r.setProperty("--page-pad", s.page === "letter" ? "1in" : "0.75in");
   document.body.classList.toggle("para-indent", s.paragraph === "indent");
-  document.body.classList.toggle("page-mode", s.page);
+  document.body.classList.toggle("page-mode", Boolean(s.page));
   for (const f of s.customFonts) registerFont(f);
 }
 
@@ -72,6 +73,10 @@ function setSetting(patch) {
 // call this). Interactive elements carry data-action so a single delegated
 // listener on the panel (wired once, below) handles clicks — no per-render
 // addEventListener calls to accumulate or go stale.
+function activeTemplateId(s) {
+  return s.page === "6x9" ? "novel" : s.page === "letter" ? "manuscript" : "blank";
+}
+
 function renderSettingsPanel() {
   const panel = $("settings-panel");
   const s = normalizeSettings(project.settings);
@@ -116,7 +121,7 @@ function renderSettingsPanel() {
   add(`<div class="set-label">Templates</div>`);
   for (const t of TEMPLATES) {
     add(`<button class="template-btn" data-action="apply-template" data-value="${t.id}">
-      <div class="t-label">${t.label}${t.id === "novel" && s.page ? " ✓" : ""}</div>
+      <div class="t-label">${t.label}${activeTemplateId(s) === t.id ? " ✓" : ""}</div>
       <div class="muted">${t.description}</div>
     </button>`);
   }
@@ -472,7 +477,7 @@ function renderSidebar() {
     b.dataset.docId = id;
     notes.appendChild(b);
   }
-  $("book-words").textContent = `${M.bookWords(project)} words`;
+  $("book-words").textContent = pluralWords(M.bookWords(project));
 }
 
 // --- sidebar drag & drop: reorder as sibling (top/bottom zones) or nest
@@ -576,10 +581,14 @@ function renderDocBar() {
   $("add-subdoc").hidden = role !== "content";
 }
 
+function pluralWords(n) {
+  return `${n} ${n === 1 ? "word" : "words"}`;
+}
+
 function renderCounts() {
   const doc = project.docs[currentId];
-  if (doc) $("doc-words").textContent = `${M.wordCount(doc.text)} words`;
-  $("book-words").textContent = `${M.bookWords(project)} words`;
+  if (doc) $("doc-words").textContent = pluralWords(M.wordCount(doc.text));
+  $("book-words").textContent = pluralWords(M.bookWords(project));
 }
 
 function renderBacklinks() {

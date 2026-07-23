@@ -12,7 +12,10 @@ Book-drafting web app with Obsidian-style [[wiki-links]] notes. See SPEC.md and 
 - Dev: open `index.html` via any static server (`python3 -m http.server 8000`)
 
 ## Conventions
-- Dark theme is the default. No decorative animation, ever. Readability > flair.
+- Dark theme (graphite) is the default; the Novel 6×9 page look is the
+  default formatting. page setting is false | "6x9" | "letter" (legacy
+  boolean true migrates to "6x9"). No decorative animation beyond the
+  approved 120–150ms glass transitions. Readability > flair.
 - Templates set formatting only, never structure (anti-Bibisco rule).
 - Data-loss guards are sacred: corrupted stores raise clear errors and offer
   snapshot recovery — never silently reset. Do not weaken store.js validation.

@@ -25,12 +25,12 @@ export const FONTS = [
 
 export const DEFAULT_SETTINGS = {
   theme: "graphite",
-  font: "georgia",
+  font: "garamond",
   fontSize: 17, // px
-  lineHeight: 1.7,
+  lineHeight: 1.6,
   paragraph: "space", // "space" | "indent"
-  measure: 65, // ch
-  page: false, // 6x9-style page column
+  measure: 58, // ch (used only when page === false)
+  page: "6x9", // false (flow) | "6x9" | "letter"
   customFonts: [], // [{ name, dataUrl }]
 };
 
@@ -54,7 +54,8 @@ export function normalizeSettings(s = {}) {
     lineHeight: clamp(s.lineHeight, 1.2, 2.5, d.lineHeight),
     paragraph: s.paragraph === "indent" ? "indent" : "space",
     measure: clamp(s.measure, 40, 100, d.measure),
-    page: s.page === true,
+    // legacy: page was boolean; true meant the 6x9 sheet
+    page: s.page === true ? "6x9" : ["6x9", "letter", false].includes(s.page) ? s.page : d.page,
     customFonts,
   };
 }

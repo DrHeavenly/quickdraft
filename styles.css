@@ -229,9 +229,9 @@ body.para-indent .ed-line p { text-indent: 1.5em; }
    sheet visibly shorter than the viewport instead of "a full page". */
 body.page-mode #editor { background: var(--bg-panel); padding: 0; }
 body.page-mode .ed-sheet {
-  max-width: 6in; min-height: 100%; margin: 28px auto 40vh;
+  max-width: var(--measure, 6in); min-height: 100%; margin: 28px auto 40vh;
   background: var(--editor-bg);
-  padding: 0.75in;
+  padding: var(--page-pad, 0.75in);
   border: 1px solid var(--border);
   border-radius: 2px;
   box-shadow: 0 8px 32px var(--glass-shadow);

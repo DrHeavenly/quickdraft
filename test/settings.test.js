@@ -64,7 +64,7 @@ test("applyTemplate: sets formatting, preserves theme and imported fonts", () =>
     font: "Inky",
   });
   const novel = applyTemplate(cur, "novel");
-  assert.equal(novel.page, true);
+  assert.equal(novel.page, "6x9");
   assert.equal(novel.font, "garamond");
   assert.equal(novel.paragraph, "space"); // templates don't force indent; untouched from cur
   assert.equal(novel.theme, "sepia"); // preserved
@@ -72,11 +72,18 @@ test("applyTemplate: sets formatting, preserves theme and imported fonts", () =>
   assert.throws(() => applyTemplate(cur, "nope"), /Unknown template/);
 });
 
-test("applyTemplate: blank resets formatting to app defaults", () => {
-  const messy = normalizeSettings({ fontSize: 28, page: true, paragraph: "indent", theme: "paper" });
+test("applyTemplate: Flow (blank) turns the page off; theme untouched", () => {
+  const messy = normalizeSettings({ fontSize: 28, page: "letter", paragraph: "indent", theme: "paper" });
   const blank = applyTemplate(messy, "blank");
-  assert.equal(blank.fontSize, DEFAULT_SETTINGS.fontSize);
   assert.equal(blank.page, false);
-  assert.equal(blank.paragraph, "space");
+  assert.equal(blank.font, "georgia");
   assert.equal(blank.theme, "paper"); // theme untouched
+});
+
+test("page setting: legacy true migrates to 6x9; invalid values fall to default", () => {
+  assert.equal(normalizeSettings({ page: true }).page, "6x9");
+  assert.equal(normalizeSettings({ page: "letter" }).page, "letter");
+  assert.equal(normalizeSettings({ page: false }).page, false);
+  assert.equal(normalizeSettings({ page: "a4" }).page, DEFAULT_SETTINGS.page);
+  assert.equal(DEFAULT_SETTINGS.page, "6x9", "novel look is the default");
 });

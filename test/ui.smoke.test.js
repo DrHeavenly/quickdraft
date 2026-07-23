@@ -249,10 +249,10 @@ test("novel template applies page mode + indents, preserves theme", () => {
   assert.equal(doc.documentElement.style.getPropertyValue("--measure"), "6in");
 });
 
-test("blank template restores defaults; settings persist to storage", async () => {
+test("Flow template turns the page off; settings persist to storage", async () => {
   const panel = doc.getElementById("settings-panel");
   const blank = [...panel.querySelectorAll(".template-btn")].find((b) =>
-    b.textContent.includes("Blank")
+    b.textContent.includes("Flow")
   );
   blank.click();
   assert.ok(!doc.body.classList.contains("page-mode"));
