@@ -1,4 +1,4 @@
-# Book Drafter — Spec v1 (working name: needs your title)
+# QuickDraft — Spec v1
 
 A comfortable, modern, sleek web app for drafting a book, with an
 Obsidian-style notes system: you connect things yourself; the app never
@@ -7,7 +7,7 @@ backend, no API key.
 
 ## Users & core idea
 
-One user (you), one or more book projects. Two kinds of documents live
+One writer, one or more book projects. Two kinds of documents live
 side by side and interlink freely:
 
 - **Manuscript docs** — ordered, belong to the book's structure, count
@@ -61,13 +61,10 @@ Any doc can `[[link]]` to any other. Structure is optional, not imposed.
 - Prominent, honest storage warning: browser storage can be cleared by
   the OS; export regularly. (We don't hide this.)
 
-## Design direction — YOURS to set
+## Design direction
 
-Engineering constraint: modern, comfortable, sleek per your ask. But the
-visual identity (palette, typography personality, name, any theme/flavor)
-is your call — Ericsson got its Sony Ericsson soul from you. Decisions
-needed from you before UI build: app name; light/dark/both; typography
-feel (bookish serif vs. clean sans vs. mix); any motif.
+Modern, comfortable and quiet. Dark graphite is the default theme, the page looks
+like a 6×9 novel, and nothing animates beyond short functional transitions.
 
 ## Non-goals (v1)
 
@@ -84,15 +81,3 @@ optimization (usable, not optimized).
 3. Store (save/load/migrate/corrupt-recovery) — tests feed it garbage,
    truncated JSON, wrong versions.
 4. Manuscript tree ops (reorder, promote/demote, word counts).
-
-## Build order (riskiest first)
-
-1. Data model + store with guards (foundation, most dangerous to get wrong)
-2. Plain editor + manuscript tree
-3. Hybrid live-markdown rendering
-4. Wiki-links + backlinks
-5. Export/import (JSON + compiled Markdown)
-6. Polish pass on the design (with your direction)
-7. Stretch: graph view
-
-~12h scope: items 1–6 are the minimum bar; 7 is stretch.

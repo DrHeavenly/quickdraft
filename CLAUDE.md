@@ -1,10 +1,10 @@
 # QuickDraft — CLAUDE.md
 
-Book-drafting web app with Obsidian-style [[wiki-links]] notes. See SPEC.md and PLAN.md.
+Book-drafting web app with Obsidian-style [[wiki-links]] notes. See SPEC.md.
 
 ## Stack
 - Vanilla JS, ES modules, ZERO runtime dependencies, no bundler. Static site → Vercel.
-- Tests: Node's built-in runner (`node:test` + `node:assert`). No npm installs needed.
+- Tests: Node's built-in runner (`node:test` + `node:assert`). Run `npm install` first: the UI smoke tests use jsdom.
 - All logic in pure modules under `src/`; UI stays thin in `src/ui/`.
 
 ## Commands
